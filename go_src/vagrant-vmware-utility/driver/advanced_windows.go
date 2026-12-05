@@ -5,9 +5,10 @@ package driver
 
 import (
 	"fmt"
-	"golang.org/x/sys/windows/registry"
 	"strconv"
-	"strings"
+
+	"github.com/hashicorp/vagrant-vmware-desktop/go_src/vagrant-vmware-utility/utility"
+	"golang.org/x/sys/windows/registry"
 )
 
 const VMNETCONFIG_REGISTRY_PATH = `SOFTWARE\VMware, Inc.\VMnetLib\VMnetConfig`
@@ -37,7 +38,7 @@ func (a *AdvancedDriver) AddPortFwd(pfwds []*PortFwd) error {
 			regKey, _, err := registry.CreateKey(registry.LOCAL_MACHINE, fwdPath, access)
 			if err != nil {
 				a.logger.Trace("failed to open registry", "path", fwdPath, "error", err)
-				if a.registryTakeOwnership(registry.LOCAL_MACHINE, strings.Replace(fwdPath, "SOFTWARE", `SOFTWARE\WOW6432Node`, 1)) {
+				if a.registryTakeOwnership(registry.LOCAL_MACHINE, utility.VmwareRegistryRawPath(fwdPath)) {
 					access := a.registryAccess(registry.ALL_ACCESS)
 					regKey, _, err = registry.CreateKey(registry.LOCAL_MACHINE, fwdPath, access)
 					if err != nil {

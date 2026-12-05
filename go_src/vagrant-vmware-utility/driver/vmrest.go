@@ -20,6 +20,7 @@ import (
 	"os/exec"
 	"os/user"
 	"path"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -110,10 +111,24 @@ func (v *vmrest) Init() (err error) {
 			v.logger.Trace("failed to determine current user", "error", err)
 			return err
 		}
-		if strings.ToLower(u.Name) == "system" {
-			_h := v.home
-			v.home = strings.Replace(v.home, "system32", "SysWOW64", 1)
-			v.logger.Info("modified user home directory for SYSTEM", "user", u.Name, "original", _h, "updated", v.home)
+		v.logger.Debug("vmrest process user", "uid", u.Uid, "username", u.Username, "name", u.Name, "home", v.home)
+		if isWindowsSystemUser(u) {
+			// Only a 32-bit vmrest.exe sees the SysWOW64 profile. Newer
+			// VMware releases (Workstation 26+) ship a 64-bit vmrest.exe
+			// which uses the same profile directory as this process.
+			is32, aerr := utility.IsWindows32BitExecutable(v.path)
+			if aerr != nil {
+				v.logger.Debug("failed to detect vmrest architecture, assuming 32-bit",
+					"path", v.path, "error", aerr)
+				is32 = true
+			}
+			if is32 {
+				_h := v.home
+				v.home = system32PathPattern.ReplaceAllString(v.home, `${1}SysWOW64${2}`)
+				v.logger.Info("modified user home directory for SYSTEM", "user", u.Name, "original", _h, "updated", v.home)
+			} else {
+				v.logger.Debug("64-bit vmrest detected, using SYSTEM home directory unmodified", "home", v.home)
+			}
 		}
 		v.config_path = path.Join(v.home, WINDOWS_VMREST_CONFIG)
 	} else {
@@ -145,6 +160,24 @@ func (v *vmrest) Init() (err error) {
 	util.RegisterShutdownTask(v.Cleanup)
 	go v.Runner()
 	return
+}
+
+// Matches the System32 directory component of a path (case-insensitive)
+var system32PathPattern = regexp.MustCompile(`(?i)([\\/])system32([\\/]|$)`)
+
+// Well-known SID of the Windows LocalSystem account
+const WINDOWS_SYSTEM_SID = "S-1-5-18"
+
+// Checks if the user is the Windows LocalSystem account. The SID
+// is checked first as the name fields are not reliable for this
+// account (the full name lookup may not return "SYSTEM").
+func isWindowsSystemUser(u *user.User) bool {
+	if u == nil {
+		return false
+	}
+	return u.Uid == WINDOWS_SYSTEM_SID ||
+		strings.EqualFold(u.Name, "system") ||
+		strings.EqualFold(u.Username, `NT AUTHORITY\SYSTEM`)
 }
 
 func (v *vmrest) Cleanup() {
