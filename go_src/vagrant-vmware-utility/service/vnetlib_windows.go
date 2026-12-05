@@ -7,10 +7,10 @@ import (
 	"errors"
 	"fmt"
 	"os/exec"
-	"runtime"
 	"strings"
 	"time"
 
+	"github.com/hashicorp/vagrant-vmware-desktop/go_src/vagrant-vmware-utility/utility"
 	"golang.org/x/sys/windows/registry"
 	"golang.org/x/sys/windows/svc"
 	"golang.org/x/sys/windows/svc/mgr"
@@ -331,11 +331,10 @@ func (v *VnetlibExe) serviceRunning(name string) (bool, error) {
 	return false, nil
 }
 
+// Adds the registry view (64-bit or 32-bit) used by the
+// installed VMware product to the access mask
 func (v *VnetlibExe) registryAccess(access uint32) uint32 {
-	if runtime.GOARCH == "amd64" {
-		access = access | registry.WOW64_32KEY
-	}
-	return access
+	return utility.VmwareRegistryAccess(access)
 }
 
 func (v *VnetlibExe) waitForState(srv *mgr.Service, desiredState svc.State) error {

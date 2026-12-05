@@ -29,9 +29,13 @@
     <MajorUpgrade DowngradeErrorMessage="A later version of Vagrant VMware Utility is installed. Please remove this version first. Setup will now exit."
                   Schedule="afterInstallInitialize" />
 
-    <!-- Check that VMware Workstation is installed -->
+    <!-- Check that VMware Workstation is installed. Releases before 26H1 are
+         32-bit and register under WOW6432Node; 26H1 and newer are 64-bit and
+         register in the native 64-bit registry view. Either one satisfies the
+         check (GH-177). -->
     <Property Id="VMWAREINSTALLED">
       <RegistrySearch Id="VMwareInstallSearch" Root="HKLM" Key="SOFTWARE\VMware, Inc.\VMware Workstation" Name="InstallPath" Type="raw" Win64="no" />
+      <RegistrySearch Id="VMwareInstallSearch64" Root="HKLM" Key="SOFTWARE\VMware, Inc.\VMware Workstation" Name="InstallPath" Type="raw" Win64="yes" />
     </Property>
     <Condition Message="Vagrant VMware Utility requires a valid installation of VMware Workstation. Please install VMware Workstation and then run this installer again.">
       VMWAREINSTALLED OR Installed

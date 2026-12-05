@@ -6,7 +6,6 @@ package utility
 import (
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 
 	"golang.org/x/sys/windows/registry"
@@ -23,25 +22,16 @@ func ExpandPath(ePath string) string {
 }
 
 func (v *VmwarePaths) Load() error {
-	var access uint32
 	progDataPath := ""
-	access = registry.QUERY_VALUE
-	if runtime.GOARCH == "amd64" {
-		access = access | registry.WOW64_32KEY
-	}
-	regKey, err := registry.OpenKey(registry.LOCAL_MACHINE,
-		`SOFTWARE\VMware, Inc.\VMware Workstation`, access)
+	install, err := VmwareRegistry()
 	if err != nil {
-		v.logger.Trace("failed to open registry", "error", err)
+		v.logger.Trace("failed to locate vmware installation in registry", "error", err)
 		return err
 	}
-	defer regKey.Close()
-	regVal, _, err := regKey.GetStringValue("InstallPath")
-	if err != nil {
-		v.logger.Trace("failed to locate registry key", "key", "InstallPath", "error", err)
-		return err
-	}
-	v.InstallDir = regVal
+	v.logger.Debug("vmware installation detected", "product", install.Product,
+		"version", install.Version, "install-path", install.InstallPath,
+		"registry-view", install.ViewName())
+	v.InstallDir = install.InstallPath
 	pRegKey, err := registry.OpenKey(registry.LOCAL_MACHINE,
 		`SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList`, registry.QUERY_VALUE)
 	if err == nil {

@@ -1,5 +1,13 @@
 ## 1.0.25 (UNRELEASED)
 
+- Allow the Windows installer to detect 64-bit VMware Workstation 26H1+ installations
+  [[GH-177]](https://github.com/hashicorp/vagrant-vmware-desktop/issues/177)
+- Support VMware Workstation 26 on Windows: detect the 64-bit registry view used by
+  the installation and network configuration, and use the correct SYSTEM home
+  directory for the 64-bit vmrest executable
+- Fix SYSTEM user detection on Windows so the vmrest configuration is written where
+  a 32-bit vmrest executable reads it (vmrest previously failed to start)
+
 ## 1.0.24 (April 18, 2025)
 
 - Default license to professional when empty [[GH-152]](https://github.com/hashicorp/vagrant-vmware-desktop/pull/152)

@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"os/exec"
-	"runtime"
 	"strconv"
 	"strings"
 
@@ -241,36 +240,15 @@ func (b *BaseDriver) PortFwds(device string) (pfwds *PortFwds, err error) {
 
 // Find installed VMware product information
 func (b *BaseDriver) VmwareInfo() (*VmwareInfo, error) {
-	var access uint32
-	access = registry.QUERY_VALUE
-	if runtime.GOARCH == "amd64" {
-		access = access | registry.WOW64_32KEY
-	}
-	corePath := `SOFTWARE\VMware, Inc.`
-	coreKey, err := registry.OpenKey(registry.LOCAL_MACHINE, corePath, access)
+	install, err := utility.VmwareRegistry()
 	if err != nil {
-		b.logger.Trace("vmware core info registry open", "path", corePath, "error", err)
+		b.logger.Trace("vmware info registry lookup", "error", err)
 		return nil, err
 	}
-	product, _, err := coreKey.GetStringValue("Core")
-	if err != nil {
-		b.logger.Trace("vmware core info registry read", "path", corePath, "key", "Core",
-			"error", err)
-		return nil, err
-		product = `VMware Workstation`
-	}
-	vmwarePath := corePath + `\` + product
-	regKey, err := registry.OpenKey(registry.LOCAL_MACHINE, vmwarePath, access)
-	if err != nil {
-		b.logger.Trace("vmware info registry open", "path", vmwarePath, "error", err)
-		return nil, err
-	}
-	version, _, err := regKey.GetStringValue("ProductVersion")
-	if err != nil {
-		b.logger.Trace("vmware info registry read", "path", vmwarePath, "key", "ProductVersion",
-			"error", err)
-		return nil, err
-	}
+	b.logger.Trace("vmware info registry lookup", "product", install.Product,
+		"version", install.Version, "registry-view", install.ViewName())
+	product := install.Product
+	version := install.Version
 	matches, err := utility.MatchPattern(`^(?P<version>\d+\.\d+\.\d+)(?P<build>\d+)?`, version)
 	if err != nil {
 		b.logger.Trace("vmware info version match", "version", version, "error", err)
@@ -297,11 +275,10 @@ func (b *BaseDriver) Validate() bool {
 	return true
 }
 
+// Adds the registry view (64-bit or 32-bit) used by the
+// installed VMware product to the access mask
 func (b *BaseDriver) registryAccess(access uint32) uint32 {
-	if runtime.GOARCH == "amd64" {
-		access = access | registry.WOW64_32KEY
-	}
-	return access
+	return utility.VmwareRegistryAccess(access)
 }
 
 func (b *BaseDriver) registryTakeOwnership(root registry.Key, path string) bool {
