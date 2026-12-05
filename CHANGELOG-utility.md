@@ -1,5 +1,9 @@
 ## 1.0.25 (UNRELEASED)
 
+- Do not reject DHCP leases for a MAC when multiple active leases share the same
+  address (guest renamed itself, e.g. via `config.vm.hostname`); previously Vagrant
+  waited forever for the guest address
+
 ## 1.0.24 (April 18, 2025)
 
 - Default license to professional when empty [[GH-152]](https://github.com/hashicorp/vagrant-vmware-desktop/pull/152)

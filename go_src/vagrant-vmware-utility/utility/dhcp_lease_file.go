@@ -256,9 +256,14 @@ func (d *DhcpLeaseFile) loadEntry(rawEntry map[string]string) error {
 	// be discarded.
 	if idx >= 0 {
 		checkEntry := d.Entries[idx]
-		// If the hostname matches, use the entry with the most
-		// recent start time on the lease
-		if newEntry.Hostname != "" && newEntry.Hostname == checkEntry.Hostname {
+		// If the hostname matches, or both leases are for the same
+		// address, use the entry with the most recent start time on
+		// the lease. Matching addresses are not ambiguous: this happens
+		// when a guest renames itself (for example when Vagrant sets the
+		// hostname) and renews its lease after rebooting.
+		sameHost := newEntry.Hostname != "" && newEntry.Hostname == checkEntry.Hostname
+		sameAddress := newEntry.Address != "" && newEntry.Address == checkEntry.Address
+		if sameHost || sameAddress {
 			if newEntry.Created.After(checkEntry.Created) {
 				// Trim the existing entry out of the list
 				d.Entries = append(d.Entries[0:idx], d.Entries[idx+1:]...)

@@ -201,6 +201,35 @@ func TestDhcpLookupMultipleEntryDifferentHostname(t *testing.T) {
 	}
 }
 
+func TestDhcpLookupMultipleEntryDifferentHostnameSameAddress(t *testing.T) {
+	entries := generateLeaseEntries(10)
+	olderEntry := entries[8]
+	validEntry := entries[9]
+	// Same guest (MAC) and same address, but the guest renamed
+	// itself between leases
+	olderEntry.Mac = validEntry.Mac
+	olderEntry.Address = validEntry.Address
+	olderEntry.Hostname = "WIN-ORIGINALNAME"
+	location, _ := time.LoadLocation("UTC")
+	validEntry.StartTime = time.Now().In(location).
+		Add(time.Duration(-1) * time.Minute).Format(VMWARE_TIME_FORMAT)
+
+	path := createLeaseFile(entries)
+	defer os.Remove(path)
+	df, err := LoadDhcpLeaseFile(path, defaultUtilityLogger())
+	if err != nil {
+		panic(fmt.Sprintf("Failed to load dhcp leases file: %s", err))
+	}
+
+	address, err := df.IpForMac(validEntry.Mac)
+	if err != nil {
+		t.Errorf("Failed to receive address for MAC with renamed guest: %s", err)
+	}
+	if address != validEntry.Address {
+		t.Errorf("Received unexpected address %s != %s", address, validEntry.Address)
+	}
+}
+
 func newMacosDhcpLeaseFile(path string) (l *DhcpLeaseFile, err error) {
 	l = &DhcpLeaseFile{
 		Path:      path,
